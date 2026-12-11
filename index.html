@@ -664,7 +664,7 @@ function initAudio(){if(AC)return;try{AC=new(window.AudioContext||window.webkitA
 function snd(type,f0,f1,dur,vol,q){if(!AC)return;const t=AC.currentTime,s=AC.createBufferSource();s.buffer=nbuf;const f=AC.createBiquadFilter();f.type=type;f.frequency.setValueAtTime(f0,t);f.frequency.exponentialRampToValueAtTime(Math.max(30,f1),t+dur);f.Q.value=q||1;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);s.connect(f);f.connect(g);g.connect(mst);s.start(t,Math.random()*.4);s.stop(t+dur+.05)}
 const SND={rifle:()=>{snd('lowpass',3500,250,.28,1);snd('bandpass',1200,300,.12,.6,2)},pistol:()=>{snd('bandpass',2400,500,.18,.9,1.5)},shotgun:()=>{snd('lowpass',2500,150,.45,1.2)},silent:()=>{snd('lowpass',1100,200,.12,.35)},
   swing:()=>snd('bandpass',900,400,.16,.22,1),chop:()=>snd('lowpass',900,200,.12,.7),pick:()=>snd('bandpass',3200,1500,.08,.5,3),thud:()=>snd('lowpass',420,90,.12,.6),bow:()=>snd('bandpass',700,250,.14,.5,1),
-  click:()=>snd('highpass',4000,4000,.04,.25),reload:()=>snd('bandpass',1800,900,.07,.3,3),hurt:()=>snd('lowpass',500,100,.2,.7),eat:()=>snd('bandpass',1200,600,.1,.3),drink:()=>snd('bandpass',500,900,.25,.2),place:()=>snd('lowpass',700,150,.15,.6),hit:()=>snd('bandpass',2800,1200,.05,.5,2)};
+  click:()=>snd('highpass',4000,4000,.04,.25),reload:()=>snd('bandpass',1800,900,.07,.3,3),hurt:()=>snd('lowpass',500,100,.2,.7),eat:()=>snd('bandpass',1200,600,.1,.3),drink:()=>snd('bandpass',500,900,.25,.2),place:()=>snd('lowpass',700,150,.15,.6),hit:()=>snd('bandpass',2800,1200,.05,.5,2),boom:()=>{snd('lowpass',900,40,1.2,2);snd('bandpass',300,60,.8,1.4,1)},beep:()=>snd('bandpass',2600,2600,.05,.25,4)};
 const play=n=>{try{SND[n]&&SND[n]()}catch(e){}};
 
 /* ---------- Items / weapons / recipes ---------- */
@@ -707,7 +707,9 @@ const ITEMS={
   vest:{n:'Бронежилет',s:1,ic:'wear',wear:'body',arm:.22,c:'#4d5a45',d:'Надеть. Снижает получаемый урон на 22%.'},
   pants:{n:'Штаны',s:1,ic:'wear',wear:'legs',arm:.06,c:'#6a5f3c',d:'Надеть. Снижает получаемый урон на 6%.'},
   boots:{n:'Ботинки',s:1,ic:'wear',wear:'feet',arm:.04,c:'#4a3524',d:'Надеть. Снижает получаемый урон на 4%.'},
-  codelock:{n:'Кодовый замок',s:1,ic:'codelock',c:'#8b9ba4',d:'Установи на дверь клавишей E и задай свой четырёхзначный PIN-код.'}
+  codelock:{n:'Кодовый замок',s:1,ic:'codelock',c:'#8b9ba4',d:'Установи на дверь клавишей E и задай свой четырёхзначный PIN-код.'},
+  satchel:{n:'Сачель-заряд',s:10,ic:'bomb',c:'#5f7a45',d:'Малый заряд. ЛКМ — поставить на стену или пол, взрыв через 8 секунд. Отойди! Ломает слабые постройки.'},
+  c4:{n:'Взрывчатка C4',s:10,ic:'bomb',c:'#6b6a5c',d:'Мощный заряд. ЛКМ — поставить на стену, взрыв через 10 секунд. Ломает даже металл. Отойди!'}
 };
 const akPattern=i=>[.6+Math.min(i,10)*.02+(i<3?.18:0),Math.sin(i*.5)*(.1+Math.min(i,22)*.02)+.04];
 const WEAP={
@@ -715,7 +717,7 @@ const WEAP={
   hatchet:{kind:'melee',dmg:30,reach:2.7,rate:.5,g:{tree:1,stone:.2,metal:.1,sulfur:.1,hemp:1,barrel:1}},
   pickaxe:{kind:'melee',dmg:26,reach:2.7,rate:.55,g:{tree:.25,stone:1,metal:1,sulfur:1,hemp:1,barrel:1}},
   hammer:{kind:'build',dmg:10,reach:2.6,rate:.6,g:{hemp:1,barrel:1}},
-  plan:{kind:'plan'},campfire:{kind:'place'},bag:{kind:'place'},helmet:{kind:'use'},vest:{kind:'use'},pants:{kind:'use'},boots:{kind:'use'},bandage:{kind:'use'},rawmeat:{kind:'use'},cooked:{kind:'use'},
+  satchel:{kind:'bomb',fuse:8,r:3,dmg:250},c4:{kind:'bomb',fuse:10,r:4.2,dmg:1000},plan:{kind:'plan'},campfire:{kind:'place'},bag:{kind:'place'},helmet:{kind:'use'},vest:{kind:'use'},pants:{kind:'use'},boots:{kind:'use'},bandage:{kind:'use'},rawmeat:{kind:'use'},cooked:{kind:'use'},
   bow:{kind:'bow',ammo:'arrow'},
   pistol:{kind:'gun',ammo:'a_pistol',mag:10,dmg:34,rate:.17,auto:false,hip:2.4,ads:.45,move:2,bloom:.12,reload:1.7,snd:'pistol',rec:i=>[1.1+Math.random()*.25,(Math.random()-.5)*.7],kick:.05},
   rifle:{kind:'gun',ammo:'a_rifle',mag:30,dmg:42,rate:.1333,auto:true,hip:2.8,ads:.3,move:2.6,bloom:.05,reload:2.5,snd:'rifle',rec:akPattern,kick:.045},
@@ -733,7 +735,7 @@ const RECIPES=[
   {out:'holo',n:1,need:{metal:60,cloth:10}},{out:'scope',n:1,need:{metal:140,cloth:20}},{out:'silencer',n:1,need:{metal:90,cloth:10}},
   {out:'boost',n:1,need:{metal:60}},{out:'laser',n:1,need:{metal:50,sulfur:20}},{out:'flashlight',n:1,need:{metal:40,cloth:10}},
   {out:'lock',n:1,need:{wood:100,metal:40}},{out:'codelock',n:1,need:{metal:100,cloth:10}},
-  {out:'bag',n:1,need:{cloth:40}},{out:'helmet',n:1,need:{metal:80,cloth:10}},{out:'vest',n:1,need:{metal:100,cloth:30}},
+  {out:'bag',n:1,need:{cloth:40}},{out:'satchel',n:1,need:{cloth:10,metal:40,sulfur:80}},{out:'c4',n:1,need:{cloth:20,metal:150,sulfur:250}},{out:'helmet',n:1,need:{metal:80,cloth:10}},{out:'vest',n:1,need:{metal:100,cloth:30}},
   {out:'pants',n:1,need:{cloth:40,leather:4}},{out:'boots',n:1,need:{leather:6,cloth:10}}
 ];
 
@@ -764,6 +766,7 @@ function icon(id){
       if(it.gt==='rifle'){R(-26,-4,40,8,'#2e3033');R(14,-2,13,4,'#222');P([-26,-4,-34,6,-26,9],'#7a4a22');R(-2,-5,16,9,'#7a4a22');P([-6,4,2,4,6,20,-2,20],'#222');R(-18,4,6,10,'#7a4a22')}
       else if(it.gt==='pistol'){R(-12,-9,28,9,'#3a3d40');P([-12,0,-4,0,-6,16,-14,16],'#222');R(16,-7,4,5,'#222')}
       else{R(-30,-3,58,5,'#2e3033');R(-30,2,58,3,'#2e3033');R(-4,4,14,6,'#7a4a22');P([-30,-3,-36,6,-30,10],'#7a4a22');R(-16,-4,12,10,'#444')}break;
+    case 'bomb':if(id==='c4'){R(-20,-12,40,24,'#6b6a5c');R(-20,-12,40,5,'#85846f');R(-8,-2,16,8,'#222');C(10,6,3,'#ff3b2f')}else{R(-18,-14,36,30,'#5f7a45');R(-18,-14,36,6,'#7a9a5a');R(-3,-14,6,30,'#2f3f25');C(0,6,3,'#ff3b2f')}break;
     case 'bag':R(-24,-9,48,20,col);R(-24,-9,48,5,'#79996a');C(-24,1,10,'#4a6339');C(24,1,10,'#4a6339');R(-6,-9,4,20,'#2f3f25');R(8,-9,4,20,'#2f3f25');break;
     case 'wear':if(it.wear==='head'){P([-18,6,-14,-8,0,-16,14,-8,18,6],col);R(-20,5,40,5,'#3f463d')}else if(it.wear==='body'){P([-22,-16,-8,-18,-4,-12,4,-12,8,-18,22,-16,18,20,-18,20],col);R(-10,-2,20,10,'#3a4435')}else if(it.wear==='legs'){P([-14,-18,14,-18,16,20,4,20,0,-4,-4,20,-16,20],col)}else{P([-14,-16,0,-16,0,6,18,10,18,18,-14,18],col)}break;
     case 'lock':
@@ -952,7 +955,7 @@ const matId=()=>MATS[tier];
 function upgradePiece(p){
   const t=p.tier+1;if(t>2){msg('Уже металл');return}
   const c=Math.round(PCOST[p.type]*MULT[t]);if(countItem(MATS[t])<c){msg('Нужно '+c+' '+MATN[t]);return}
-  takeItem(MATS[t],c);p.tier=t;p.meshes.forEach(m=>m.traverse(o=>{if(o.isMesh&&!o.userData.keepMaterial)o.material=PM[t]}));if(p.netId)netSendWorld({kind:'piece:tier',id:p.netId,tier:t});play('place');msg('Улучшено');
+  takeItem(MATS[t],c);const fr=p.hp/p.maxHp;p.tier=t;p.maxHp=pieceMaxHp(p);p.hp=p.maxHp*fr;p.meshes.forEach(m=>m.traverse(o=>{if(o.isMesh&&!o.userData.keepMaterial)o.material=PM[t]}));if(p.netId)netSendWorld({kind:'piece:tier',id:p.netId,tier:t});play('place');msg('Улучшено');
 }
 function giveKey(lockId){
   const i=inv.indexOf(null);if(i<0){msg('Нет места для ключа');return false}
@@ -995,7 +998,7 @@ function placePiece(pl,fromNet=false){
   if(!fromNet&&countItem(MATS[buildTier])<c){msg('Не хватает: '+ITEMS[MATS[buildTier]].n+' '+c);return null}
   if(!fromNet)takeItem(MATS[buildTier],c);
   const p={tier:buildTier,type:pl.type,boxes:[],meshes:[],y:pl.y,cell:pl.cell,tops:[],edge:pl.edge,wkey:pl.wkey,netId:pl.netId||null,lock:pl.lock?Object.assign({},pl.lock):null};
-  const mat=PM[buildTier];
+  const mat=PM[buildTier];p.maxHp=pieceMaxHp(p);p.hp=p.maxHp;
   pl.boxes.forEach(b0=>{const b=Object.assign({},b0);b.piece=p;b.open=false;solids.push(b);p.boxes.push(b);if(pl.type!=='roof'){const m=boxMesh(b,mat);trim(m,b,mat);m.castShadow=m.receiveShadow=true;scene.add(m);p.meshes.push(m)}});
   if(pl.type==='roof'&&pl.roof){p.roof=pl.roof;const m=roofMesh(pl.roof,mat);scene.add(m);p.meshes.push(m)}
   if(pl.type==='found'){const t={y:pl.top,base:true,piece:p};const kk=cellKey(pl.cell[0],pl.cell[1]);if(!cellTops.has(kk))cellTops.set(kk,[]);cellTops.get(kk).push(t);p.tops.push([kk,t])}
@@ -1313,6 +1316,7 @@ const VMB={
     else if(kind==='campfire'){for(let i=0;i<3;i++)cy(gun,.03,.03,.25,mWood,(i-1)*.04,0,-.1,'z')}
     else if(kind==='bag'){const m=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.28,12),new THREE.MeshLambertMaterial({color:0x5d7a47}));m.rotation.z=Math.PI/2;m.position.set(0,0,-.1);gun.add(m);for(const x of [-.05,.05])bx(gun,.012,.105,.105,new THREE.MeshLambertMaterial({color:0x2f3f25}),x,0,-.1)}
     else if(ITEMS[kind]&&ITEMS[kind].wear){bx(gun,.16,.05,.2,new THREE.MeshLambertMaterial({color:new THREE.Color(ITEMS[kind].c)}),0,0,-.1,-.4)}
+    else if(kind==='c4'||kind==='satchel'){bx(gun,kind==='c4'?.16:.14,kind==='c4'?.07:.14,.1,new THREE.MeshLambertMaterial({color:kind==='c4'?0x6b6a5c:0x5f7a45}),0,0,-.1);bx(gun,.02,.02,.02,mRed,.04,.045,-.1)}
     else if(kind==='bandage'){bx(gun,.07,.07,.1,new THREE.MeshLambertMaterial({color:0xeeeeee}),0,0,-.1)}
     else{const m=new THREE.Mesh(new THREE.SphereGeometry(.07,10,8),new THREE.MeshLambertMaterial({color:kind==='cooked'?0x8a4a2a:0xc0555a}));m.scale.set(1.2,.8,1);m.position.set(0,0,-.1);gun.add(m)}
     armR(gun,0,-.02,0);
@@ -1477,6 +1481,69 @@ function updateArrows(dt){
     a.m.position.set(a.x,a.y,a.z);a.m.lookAt(a.x+a.vx,a.y+a.vy,a.z+a.vz)}
 }
 
+
+/* ---------- Взрывчатка: C4 и сачели ---------- */
+let shake=0;
+const bombs=[],booms=[];
+const PHP_BASE=[400,1500,3000],PHP_K={found:1.5,wall:1,door:.6,window:.8,floor:1,roof:.8,stairs:.8};
+function pieceMaxHp(p){return Math.round(PHP_BASE[p.tier||0]*(PHP_K[p.type]||1))}
+function netSendBroadcast(ev){if(NET.worldReady)netSocketSend({type:'world',event:ev})}
+const bombGeo={c4:new THREE.BoxGeometry(.3,.1,.2),satchel:new THREE.BoxGeometry(.28,.28,.14)};
+const bombMat={c4:new THREE.MeshLambertMaterial({color:0x6b6a5c}),satchel:new THREE.MeshLambertMaterial({color:0x5f7a45})};
+const ledGeo=new THREE.SphereGeometry(.03,8,6),boomGeo=new THREE.SphereGeometry(1,16,12);
+function addBomb(id,type,x,y,z,fuse,local){
+  const g=new THREE.Group(),m=new THREE.Mesh(bombGeo[type],bombMat[type]);m.castShadow=true;g.add(m);
+  const led=new THREE.Mesh(ledGeo,new THREE.MeshBasicMaterial({color:0xff2a20}));led.position.set(.08,.06,.1);g.add(led);
+  g.position.set(x,y+.1,z);g.rotation.y=Math.random()*TAU;scene.add(g);
+  bombs.push({id,type,x,y,z,t:fuse,local,mesh:g,led,beep:0});
+}
+function removeBombEntity(b){scene.remove(b.mesh);b.led.material.dispose();const i=bombs.indexOf(b);if(i>=0)bombs.splice(i,1)}
+function plantBomb(s,w){
+  const e=eyeY(),d=dirVec(P.yaw,P.pitch),r=rayWorld(P.x,e,P.z,d[0],d[1],d[2],5,{skipNodes:true,skipAnimals:true});
+  if(r.k!=='terrain'&&r.k!=='piece'){msg('Смотри на стену, пол или землю рядом');return false}
+  const x=P.x+d[0]*(r.t-.05),y=e+d[1]*(r.t-.05),z=P.z+d[2]*(r.t-.05);
+  if(y<.3){msg('Нельзя в воде');return false}
+  const id=netMakeId();addBomb(id,s.id,x,y-.1,z,w.fuse,true);
+  netSendBroadcast({kind:'bomb:plant',id,type:s.id,x,y:y-.1,z,fuse:w.fuse});
+  msg('Заряд установлен! Отойди — взрыв через '+w.fuse+' сек.');return true;
+}
+function pDist(b,x,y,z){return Math.hypot(Math.max(b.x0-x,0,x-b.x1),Math.max(b.y0-y,0,y-b.y1),Math.max(b.z0-z,0,z-b.z1))}
+function explode(x,y,z,r,dmg){
+  // постройки
+  let broke=0;
+  for(const p of [...pieces]){let d=1e9;for(const b of p.boxes)d=Math.min(d,pDist(b,x,y,z));
+    if(d<r){p.hp-=dmg*(1-.5*d/r);if(p.hp<=0){removePiece(p);broke++}}}
+  // игрок
+  const dp=Math.hypot(P.x-x,eyeY()-.8-y,P.z-z);
+  if(started&&state!=='dead'&&state!=='menu'&&dp<r*1.5)hurtPlayer(Math.min(120,dmg*.25)*(1-dp/(r*1.5)),'Взрыв',0);
+  // животные
+  for(const a of animals){if(a.dead)continue;const d=Math.hypot(a.x-x,a.y-y,a.z-z);if(d<r*1.5)hurtAnimal(a,dmg*.3*(1-d/(r*1.5)),false)}
+  // эффекты
+  emit(x,y,z,0xffa040,45,10,.9);emit(x,y,z,0x555555,30,6,1.3);
+  const m=new THREE.Mesh(boomGeo,new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+  m.position.set(x,y,z);scene.add(m);booms.push({m,t:0,r});
+  const far=Math.hypot(P.x-x,P.z-z);if(far<160)play('boom');
+  shake=Math.max(shake,clamp(1-far/55,0,1)*1.5);
+  if(broke&&far<40)msg('Разрушено деталей: '+broke);
+}
+function netExplosion(e){
+  if(!Number.isFinite(e.x+e.y+e.z))return;
+  const b=bombs.find(q=>q.id===String(e.id));if(b)removeBombEntity(b);
+  explode(e.x,e.y,e.z,clamp(+e.r||0,0,6),clamp(+e.dmg||0,0,1500));
+}
+function updateBombs(dt){
+  shake=Math.max(0,shake-dt*2.5);
+  for(let i=bombs.length-1;i>=0;i--){
+    const b=bombs[i];b.t-=dt;const rate=b.t<3?8:2,pb=b.beep%1;b.beep+=dt*rate;
+    b.led.visible=(b.beep%1)<.5;
+    if(pb>b.beep%1&&Math.hypot(b.x-P.x,b.z-P.z)<30)play('beep');
+    if(b.local&&b.t<=0){const w=WEAP[b.type];removeBombEntity(b);netSendBroadcast({kind:'explosion',id:b.id,type:b.type,x:b.x,y:b.y,z:b.z,r:w.r,dmg:w.dmg});explode(b.x,b.y,b.z,w.r,w.dmg)}
+    else if(!b.local&&b.t<-20)removeBombEntity(b);
+  }
+  for(let i=booms.length-1;i>=0;i--){const o=booms[i];o.t+=dt;const k=o.t/.5;
+    o.m.scale.setScalar(o.r*(.3+k*1.2));o.m.material.opacity=Math.max(0,.9*(1-k));
+    if(k>=1){scene.remove(o.m);o.m.material.dispose();booms.splice(i,1)}}
+}
 /* ---------- Door locks ---------- */
 let lockTarget=null,lockMode='setup';
 function showLockPanel(piece,mode){
@@ -1578,7 +1645,7 @@ function slopeAt0(x,z){const a=height(x+1.5,z)-height(x-1.5,z),b=height(x,z+1.5)
 function startKit(){
   inv.fill(null);addItem('rock',1);addItem('bandage',2);addItem('cooked',1);
   if(S.mode===1){
-    ['plan','hammer','hatchet','pickaxe','campfire','bag','helmet','vest','pants','boots','bow','pistol','rifle','shotgun','smg','bolt'].forEach(i=>addItem(i,1));
+    ['plan','hammer','hatchet','pickaxe','campfire','bag','helmet','vest','pants','boots','bow','pistol','rifle','shotgun','smg','bolt'].forEach(i=>addItem(i,1));addItem('c4',5);addItem('satchel',10);
     ['arrow','a_pistol','a_rifle','a_shell'].forEach(i=>addItem(i,i==='arrow'?40:128));
     ['holo','scope','silencer','boost','laser','flashlight','lock','codelock'].forEach(i=>addItem(i,1));
     ['wood','stone','metal','sulfur','cloth'].forEach(i=>addItem(i,1500));addItem('cooked',10);addItem('bandage',8);
@@ -1674,7 +1741,7 @@ function updatePlayer(dt){
   }
   P.hs=Math.hypot(P.vx,P.vz);
   if(P.ground&&P.hs>.5)P.bob+=dt*P.hs*2.1;
-  const ey=eyeY();camera.position.set(P.x,ey,P.z);camera.rotation.set(P.pitch,P.yaw,0);
+  const ey=eyeY();camera.position.set(P.x,ey,P.z);camera.rotation.set(P.pitch+(shake?(Math.random()-.5)*shake*.06:0),P.yaw+(shake?(Math.random()-.5)*shake*.06:0),0);
   // survival
   if(state==='play'||state==='inv'){
     P.food=Math.max(0,P.food-dt*.33);P.water=Math.max(0,P.water-dt*.42);
@@ -1702,6 +1769,7 @@ function weaponUpdate(dt){
     if(mouse.l&&shotCool<=0){if(countItem('arrow')>0)drawT+=dt;else if(lPress)msg('Нет стрел')}
     else if(!mouse.l&&drawT>0){if(drawT>.25&&countItem('arrow')>0){takeItem('arrow',1);fireArrow(clamp(drawT/.8,0,1));shotCool=.35}drawT=0}
   }else if(w.kind==='use'){if(lPress&&shotCool<=0)useHeld(s)}
+  else if(w.kind==='bomb'){if(lPress&&shotCool<=0){if(plantBomb(s,w)){s.n--;if(s.n<=0)inv[cur]=null;hbDirty=invDirty=true;play('place')}shotCool=.6}}
   else if(w.kind==='place'){if(lPress&&shotCool<=0){if(s.id==='bag'?placeBag():placeFire()){s.n--;if(s.n<=0)inv[cur]=null;hbDirty=invDirty=true;play('place')}shotCool=.4}}
   lPress=false;
 }
@@ -1822,7 +1890,7 @@ function setState(ns){
 /* ---------- Public online world / WebRTC peer mesh ---------- */
 const NET={ws:null,id:null,name:'Игрок',ready:false,worldReady:false,peers:new Map(),remotes:new Map(),lastPos:0,pendingWorld:[],status:'offline',room:null,lastRoom:null,label:'',rate:1,auto:null};
 // Сюда можно один раз вписать адрес своего сервера, тогда игрокам ничего вводить не придётся:
-const GAME_SERVER_URL='https://rustland-xxxx.onrender.com';
+const GAME_SERVER_URL='https://rustland.onrender.com';
 const netNodeOverrides=new Map(),netPendingNodes=new Map();
 function netMakeId(){try{return crypto.randomUUID()}catch(_){return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}}
 function netSetStatus(text,ok){
@@ -1875,10 +1943,10 @@ function netConnect(room){
   netSetStatus('Подключение к серверу '+(room==='x2'?'x2':'x1')+'… (бесплатный хостинг может просыпаться до минуты)',false);
   try{
     const ws=new WebSocket(endpoint);NET.ws=ws;
-    ws.onopen=()=>{if(NET.ws!==ws)return;netSocketSend({type:'hello',name:NET.name});netSetStatus('Сервер отвечает · загружаю мир…',false)};
+    let opened=false;ws.onopen=()=>{if(NET.ws!==ws)return;opened=true;netSocketSend({type:'hello',name:NET.name});netSetStatus('Сервер отвечает · загружаю мир…',false)};
     ws.onmessage=e=>{if(NET.ws!==ws)return;let m;try{m=JSON.parse(e.data)}catch(_){return}netHandleServer(m)};
-    ws.onerror=()=>{if(NET.ws===ws)netSetStatus('Не удалось подключиться. Проверь адрес сервера.',false)};
-    ws.onclose=()=>{if(NET.ws!==ws)return;netDrop();netSetStatus('Соединение закрыто · одиночная игра доступна',false)};
+    ws.onerror=()=>{};
+    ws.onclose=ev=>{if(NET.ws!==ws)return;netDrop();netSetStatus(opened?'Соединение закрыто (код '+ev.code+') · одиночная игра доступна':'Не удалось подключиться к '+endpoint.replace(/\?.*/,'')+' (код '+ev.code+'). Подожди минуту и нажми ещё раз.',false)};
   }catch(e){netSetStatus('Ошибка подключения: '+e.message,false)}
 }
 function netHandleServer(m){
@@ -1940,6 +2008,8 @@ function netApplyPiece(item){
 }
 function netApplyWorldEvent(e){
   if(!e||!e.kind)return;
+  if(e.kind==='bomb:plant'){if(Number.isFinite(e.x+e.y+e.z)&&!bombs.some(b=>b.id===e.id))addBomb(String(e.id),e.type==='satchel'?'satchel':'c4',e.x,e.y,e.z,Math.min(12,+e.fuse||10),false);return}
+  if(e.kind==='explosion'){netExplosion(e);return}
   if(e.kind==='piece:add')netApplyPiece(e.piece);
   else if(e.kind==='piece:remove'){const p=pieces.find(x=>x.netId===e.id);if(p)removePiece(p,true)}
   else if(e.kind==='piece:tier'){const p=pieces.find(x=>x.netId===e.id);if(p&&Number.isInteger(e.tier)){p.tier=clamp(e.tier,0,2);p.meshes.forEach(m=>m.traverse(o=>{if(o.isMesh&&!o.userData.keepMaterial)o.material=PM[p.tier]}))}}
@@ -2366,7 +2436,7 @@ function frame(now){
     camera.fov=lerp(S.fov,(()=>{const s=held();if(s&&isGun(s.id))return [S.fov*.78,S.fov*.62,S.fov*.2][s.sight];return S.fov*.82})(),adsT);camera.updateProjectionMatrix();
     weaponUpdate(dt);
   }
-  updateChunks(false);updateGrass(false);updateAnimals(dt);updateArrows(dt);updateFx(dt);netFrame(dt,now);
+  updateChunks(false);updateGrass(false);updateAnimals(dt);updateArrows(dt);updateBombs(dt);updateFx(dt);netFrame(dt,now);
   for(const p of pieces)if(p.door&&p.pivot){const goal=p.door.open?1:0;p.door.t+=(goal-p.door.t)*Math.min(1,dt*9);p.pivot.rotation.y=p.door.t*(p.door.orient==='z'?Math.PI/2:-Math.PI/2)}
   for(let i=respawns.length-1;i>=0;i--){const r=respawns[i];r.t-=dt;if(r.t<=0){const id=r.n.netId,n=netFindNode(id);if(n){n.hp=n.maxHp;setNode(n,true)}else{netNodeOverrides.set(id,true);netSendWorld({kind:'node:set',id,alive:true})}respawns.splice(i,1)}}
   for(const l of TR)if(l.life>0){l.life-=dt;l.material.opacity=Math.max(0,l.life/.07)*.8}

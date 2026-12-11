@@ -52,6 +52,14 @@ const broadcast = (room, obj, exceptId) => { for (const [id, c] of room.clients)
 
 function applyEvent(room, e) {
   if (!e || typeof e.kind !== 'string') return false;
+  // Взрывы и установка зарядов только пересылаем игрокам, в мире не храним
+  if (e.kind === 'explosion' || e.kind === 'bomb:plant') {
+    for (const k of ['x', 'y', 'z']) if (!Number.isFinite(e[k])) return false;
+    e.id = String(e.id || '').slice(0, 64); e.type = e.type === 'satchel' ? 'satchel' : 'c4';
+    if (e.kind === 'explosion') { e.r = Math.max(0, Math.min(6, +e.r || 0)); e.dmg = Math.max(0, Math.min(1500, +e.dmg || 0)); }
+    else e.fuse = Math.max(1, Math.min(12, +e.fuse || 10));
+    return true;
+  }
   switch (e.kind) {
     case 'piece:add': {
       const p = e.piece;
