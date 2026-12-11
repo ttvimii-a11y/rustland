@@ -1911,6 +1911,9 @@ function netDrop(){
   NET.ready=false;NET.worldReady=false;NET.id=null;NET.rate=1;NET.label='';
   for(const id of [...NET.peers.keys()])netRemovePeer(id);
 }
+let netRetryT=0;
+function netScheduleReconnect(){if(!NET.auto||!started)return;clearTimeout(netRetryT);netRetryT=setTimeout(()=>{if(NET.auto&&!NET.ready&&(!NET.ws||NET.ws.readyState>1))netConnect(NET.auto)},4000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&NET.auto&&started&&!NET.ready&&(!NET.ws||NET.ws.readyState>1))netConnect(NET.auto)});
 function netDisconnect(){
   const ws=NET.ws;NET.ws=null;NET.auto=null;try{localStorage.removeItem('rustland-auto-room')}catch(_){}
   if(ws){try{ws.close()}catch(_){}}
@@ -1932,7 +1935,7 @@ function netEndpoint(raw,room){
 function netConnect(room){
   room=room||NET.auto||'main';
   if(NET.ws&&(NET.ws.readyState===WebSocket.OPEN||NET.ws.readyState===WebSocket.CONNECTING)){
-    if(NET.room===room){netSetStatus('Уже подключено к серверу '+(NET.label||room),true);return}
+    if(NET.room===room){if(NET.ready)netSetStatus('Уже подключено к серверу '+(NET.label||room),true);return}
     const old=NET.ws;NET.ws=null;try{old.close()}catch(_){}netDrop();
   }
   const raw=($('server-url').value.trim()||GAME_SERVER_URL);if(!raw){netSetStatus('Укажи адрес сервера в настройках ниже',false);$('online-panel').querySelector('.srv-adv').open=true;return}
@@ -1946,21 +1949,21 @@ function netConnect(room){
     let opened=false;ws.onopen=()=>{if(NET.ws!==ws)return;opened=true;netSocketSend({type:'hello',name:NET.name});netSetStatus('Сервер отвечает · загружаю мир…',false)};
     ws.onmessage=e=>{if(NET.ws!==ws)return;let m;try{m=JSON.parse(e.data)}catch(_){return}netHandleServer(m)};
     ws.onerror=()=>{};
-    ws.onclose=ev=>{if(NET.ws!==ws)return;netDrop();netSetStatus(opened?'Соединение закрыто (код '+ev.code+') · одиночная игра доступна':'Не удалось подключиться к '+endpoint.replace(/\?.*/,'')+' (код '+ev.code+'). Подожди минуту и нажми ещё раз.',false)};
+    ws.onclose=ev=>{if(NET.ws!==ws)return;netDrop();netSetStatus(opened?'Соединение закрыто (код '+ev.code+') · одиночная игра доступна':'Не удалось подключиться к '+endpoint.replace(/\?.*/,'')+' (код '+ev.code+'). Подожди минуту и нажми ещё раз.',false)}netScheduleReconnect()};
   }catch(e){netSetStatus('Ошибка подключения: '+e.message,false)}
 }
 function netHandleServer(m){
   if(m.type==='welcome'){
     NET.id=m.id;NET.ready=true;NET.worldReady=true;NET.rate=Math.max(1,+m.rate||1);NET.label=m.label||'';
     // другой сервер — другой мир: старые постройки и срубленные деревья не переносим
-    if(NET.lastRoom&&NET.lastRoom!==(m.room||NET.room)){netResetWorld();NET.pendingWorld.length=0}
+    const firstConn=!NET.lastRoom;if(NET.lastRoom&&NET.lastRoom!==(m.room||NET.room)){netResetWorld();NET.pendingWorld.length=0}
     NET.lastRoom=m.room||NET.room;
     netApplyWorld(m.world||{pieces:[],removedNodes:[]});
     for(const event of NET.pendingWorld.splice(0))netSocketSend({type:'world',event});
     for(const peer of (m.players||[]))netMakePeer(peer.id,peer.name,true);
     // Upload any structures created locally before the first online connection.
     const known=new Set((m.world&&m.world.pieces||[]).map(x=>x.id));
-    for(const p of pieces){if(!p.netId)p.netId=netMakeId();if(!known.has(p.netId)){
+    for(const p of pieces){if(!p.netId)p.netId=netMakeId();if(firstConn&&!known.has(p.netId)){
       const plan=netPlanFromPiece(p);if(plan)netSocketSend({type:'world',event:{kind:'piece:add',piece:{id:p.netId,plan}}});
     }}
     for(const [id,alive] of netPendingNodes){netSocketSend({type:'world',event:{kind:'node:set',id,alive}})}netPendingNodes.clear();
@@ -2313,7 +2316,7 @@ function menuPanel(which){
 $('nav-settings').onclick=()=>menuPanel('settings');
 $('nav-controls').onclick=()=>menuPanel('controls');
 $('nav-online').onclick=()=>menuPanel('online');
-document.querySelectorAll('.srv-join').forEach(b=>b.onclick=()=>netConnect(b.dataset.room));
+document.querySelectorAll('.srv-join').forEach(b=>b.onclick=()=>{netConnect(b.dataset.room);if(!$('go').disabled&&(state==='menu'))begin()});
 $('server-leave').onclick=netDisconnect;
 const syncMenuPlay=()=>{$('menu-play-proxy').disabled=$('go').disabled;const resume=$('go').textContent.toLowerCase().includes('продолжить');$('menu-play-proxy').innerHTML=$('go').disabled?'<span>…</span> МИР ЗАГРУЖАЕТСЯ':resume?'<span>▶</span> ПРОДОЛЖИТЬ':'<span>▶</span> НАЧАТЬ ВЫЖИВАНИЕ'};
 const menuPlayObserver=new MutationObserver(syncMenuPlay);menuPlayObserver.observe($('go'),{attributes:true,childList:true,characterData:true});syncMenuPlay();
