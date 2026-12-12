@@ -703,10 +703,11 @@ function updateGrass(force){
 /* ---------- Quality ---------- */
 const QS=[{n:'Низкое',view:2,shadow:false,grass:3000,pr:.7},{n:'Среднее',view:3,shadow:false,grass:6500,pr:1},{n:'Высокое',view:4,shadow:true,grass:10000,pr:1,ext:75},{n:'Ультра',view:5,shadow:true,grass:14000,pr:1.5,ext:55}];
 let prNow=1,prMax=1,fpsAvg=60,fpsTimer=0,frames=0;
+const PRMIN=()=>isTouchDevice?Math.min(1,prMax):.55;
 const viewDist=()=>{const v=QS[S.q].view;return isTouchDevice?Math.max(2,v-1):v};
 function applyQuality(){
   const Q=QS[S.q];prMax=Math.min(Q.pr,window.devicePixelRatio||1)*(Q.pr>1?1:1);prNow=Math.min(prNow,prMax);if(prNow<.5)prNow=.5;if(Q.pr<1)prMax=Q.pr;
-  if(isTouchDevice)prMax=Math.min(prMax,.85);
+  if(isTouchDevice){const dpr=window.devicePixelRatio||1;prMax=Math.min(dpr,[1,1.5,2,2][S.q]||1.5)}
   prNow=prMax;
   sun.castShadow=Q.shadow;if(Q.shadow){const e=Q.ext;const sc=sun.shadow.camera;sc.left=-e;sc.right=e;sc.top=e;sc.bottom=-e;sc.near=1;sc.far=400;sc.updateProjectionMatrix()}
   const far=viewDist()*CH+CH*.5;scene.fog.far=far;scene.fog.near=far*.12;
@@ -2506,7 +2507,7 @@ const MOBILE_LAYOUT_KEY='rustland-mobile-layout-v1';
 const mobileDefaults={
   stick:{x:14,y:78,size:1,opacity:.72},jump:{x:91,y:48,size:1,opacity:.86},attack:{x:91,y:72,size:1.08,opacity:.9},
   aim:{x:76,y:55,size:.92,opacity:.78},interact:{x:76,y:74,size:.92,opacity:.82},sprint:{x:74,y:91,size:.88,opacity:.78},
-  crouch:{x:94,y:92,size:.82,opacity:.78},inventory:{x:54,y:91,size:.9,opacity:.82},
+  crouch:{x:94,y:92,size:.82,opacity:.78},inventory:{x:36,y:13,size:.9,opacity:.82},
   map:{x:52,y:13,size:.82,opacity:.72},rotate:{x:69,y:13,size:.82,opacity:.72},build:{x:85,y:13,size:.82,opacity:.72},material:{x:95,y:27,size:.78,opacity:.7},reload:{x:57,y:48,size:.82,opacity:.78},lock:{x:55,y:68,size:.82,opacity:.72}
 };
 let mobileLayout={},mobileEdit=false,mobileSelected='stick',stickPointer=null,lookPointer=null,crouchToggled=false;
@@ -2788,7 +2789,7 @@ function frame(now){
   let dt=Math.min(.05,(now-last)/1000);last=now;if(dt<=0)return;
   frames++;fpsTimer+=dt;
   if(fpsTimer>=1){const fps=frames/fpsTimer;fpsAvg=fpsAvg*.5+fps*.5;frames=0;fpsTimer=0;
-    if(state==='play'){if(fpsAvg<30&&prNow>.55){prNow=Math.max(.55,prNow-.1);resize()}else if(fpsAvg>56&&prNow<prMax-.01){prNow=Math.min(prMax,prNow+.1);resize()}}
+    if(state==='play'){if(fpsAvg<30&&prNow>PRMIN()+.01){prNow=Math.max(PRMIN(),prNow-.1);resize()}else if(fpsAvg>56&&prNow<prMax-.01){prNow=Math.min(prMax,prNow+.1);resize()}}
     if(dbg)$('info').innerHTML='FPS '+fps.toFixed(0)+' · разрешение ×'+prNow.toFixed(2)+'<br>чанки '+chunks.size+' · вызовы '+renderer.info.render.calls+' · треугольники '+(renderer.info.render.triangles/1000).toFixed(0)+'k<br>трава '+grassCount+' · животных '+animals.length+' · деталей '+pieces.length+'<br>x '+P.x.toFixed(0)+' y '+P.y.toFixed(1)+' z '+P.z.toFixed(0)}
   if(!started){ // menu backdrop
     if(!P.ready){P.x=0;P.z=0;const [sx,sz]=findSpawn();P.x=sx;P.z=sz;P.y=height(sx,sz)+.5;P.ready=true;inv[0]=null}
@@ -3537,4 +3538,27 @@ const _gy=gatherYield;gatherYield=function(n,t,m){return _gy(n,t,m*.6)};
 
 
 })();
+</script>
+
+<style id="mobile-fix">
+/* меню на телефоне прокручивается, иначе «Настройки» уезжают за экран */
+@media (pointer:coarse),(max-width:900px){
+  #menu{overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y}
+  #menu:before,#menu:after{position:fixed}
+  .menu-layout{align-self:flex-start;min-height:100%}
+}
+/* низкий альбомный экран: компактнее, чтобы панель настроек была ближе */
+@media (max-height:520px) and (orientation:landscape){
+  .menu-brand{margin-bottom:14px!important}
+  .menu-main{justify-content:flex-start!important;padding-top:14px!important;padding-bottom:30px!important}
+  .menu-hero{margin-bottom:10px!important}
+  .menu-hero p{display:none!important}
+  .menu-panel{margin-top:8px!important;padding:10px 12px!important}
+}
+</style>
+<script>
+(function(){try{['nav-settings','nav-controls','nav-online'].forEach(function(id){
+  var b=document.getElementById(id);if(!b)return;var o=b.onclick;
+  b.onclick=function(e){if(o)o.call(b,e);setTimeout(function(){var p=document.querySelector('.menu-panel.on');if(p&&p.scrollIntoView)p.scrollIntoView({block:'nearest',behavior:'smooth'})},60)};
+})}catch(_){}})();
 </script>
