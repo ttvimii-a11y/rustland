@@ -161,9 +161,12 @@ const server = http.createServer((req, res) => {
   }
 
   let rel = p === '/' ? '/index.html' : p;
-  const file = path.normalize(path.join(PUBLIC_DIR, rel));
-  if (!file.startsWith(PUBLIC_DIR + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found');
+  let file = path.normalize(path.join(PUBLIC_DIR, rel));
+  const inPublic = file.startsWith(PUBLIC_DIR + path.sep);
+  if (rel === '/index.html' && !fs.existsSync(file)) file = path.join(__dirname, 'index.html');
+  else if (!inPublic) file = null;
+  if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+
   }
   const c = getFile(file);
   const headers = { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'ETag': c.etag, 'Cache-Control': 'no-cache' };
