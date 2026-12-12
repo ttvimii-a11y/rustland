@@ -19,6 +19,7 @@ const { WebSocketServer } = require('ws');
 const PORT = +process.env.PORT || 3000;
 const DATA_DIR = path.resolve(process.env.DATA_DIR || path.join(__dirname, 'data'));
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const ROOT_INDEX = path.join(__dirname, 'index.html');   // запасной вариант: index.html лежит рядом с server.js
 const MAX_PLAYERS = +process.env.MAX_PLAYERS || 50;
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const MAX_PIECES = 30000, MAX_NODES = 300000, MAX_PIECE_BYTES = 200000;
@@ -162,11 +163,10 @@ const server = http.createServer((req, res) => {
 
   let rel = p === '/' ? '/index.html' : p;
   let file = path.normalize(path.join(PUBLIC_DIR, rel));
-  const inPublic = file.startsWith(PUBLIC_DIR + path.sep);
-  if (rel === '/index.html' && !fs.existsSync(file)) file = path.join(__dirname, 'index.html');
-  else if (!inPublic) file = null;
+  if (rel === '/index.html' && !fs.existsSync(file)) file = ROOT_INDEX;
+  else if (!file.startsWith(PUBLIC_DIR + path.sep)) file = null;
   if (!file || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-
+    res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Not found');
   }
   const c = getFile(file);
   const headers = { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream', 'ETag': c.etag, 'Cache-Control': 'no-cache' };
@@ -265,7 +265,9 @@ setInterval(() => {
 /* ---------------- запуск / остановка ---------------- */
 server.listen(PORT, () => {
   log(`Rustland server: http://0.0.0.0:${PORT}  (мир сохраняется в ${DATA_DIR})`);
-  if (!fs.existsSync(path.join(PUBLIC_DIR, 'index.html'))) log('ВНИМАНИЕ: нет public/index.html — положи туда игру');
+  const found = [path.join(PUBLIC_DIR, 'index.html'), ROOT_INDEX].find((f) => fs.existsSync(f));
+  if (found) log('Игра: ' + found);
+  else log('ВНИМАНИЕ: не найдена игра. Положи index.html в public/ или рядом с server.js. Файлы в ' + __dirname + ': ' + fs.readdirSync(__dirname).join(', '));
 });
 function shutdown() { for (const r of Object.values(rooms)) r.save(); process.exit(0); }
 process.on('SIGINT', shutdown); process.on('SIGTERM', shutdown);
