@@ -1002,6 +1002,12 @@ for(const el of[$('hot'),$('inv')]){
  el.ondrop=e=>{e.preventDefault();const[t,v]=e.dataTransfer.getData('text/plain').split(':'),to=e.target.closest('[data-h]');if(!v)return;
   if(to){const i=+to.dataset.h;if(t==='p')return assign(i,v);stow();const a=HOT[+v];HOT[+v]=HOT[i];HOT[i]=a;equip();ui()}else if(t==='h'){stow();HOT[+v]=null;equip();ui()}}}
 /* UI inventory thumbnails use the unified PNG icon pack; world 3D models remain unchanged. */
+/* Render WebSocket endpoint: all three realms share this host; server.js separates worlds by m.server. */
+window.RUSTLAND_SERVER_URLS = Object.freeze({
+  x1: 'wss://rustland-6s5p.onrender.com',
+  x2: 'wss://rustland-6s5p.onrender.com',
+  x3: 'wss://rustland-6s5p.onrender.com'
+});
 /* ===== Сеть ===== */
 const NET={on:false,env:0,ws:null,id:0,t:0,others:new Map(),want:null,status:'',
  send(m){if(this.ws&&this.ws.readyState===1)this.ws.send(JSON.stringify(m))},
