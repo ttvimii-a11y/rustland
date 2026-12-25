@@ -513,16 +513,22 @@ function gain(k,n){inv[k]=Math.min(Math.max(ITEMS[k].stack,inv[k]||0),(inv[k]||0
 const P={pos:V(0,hg(0,20),20),vy:0,yaw:0,pit:0,hp:100,food:80,water:80,ground:true};
 const playerActor=new T.Group();world.add(playerActor);hero(playerActor);playerActor.visible=false;
 const keys={};let jumpQueued=false;let mode='menu',slot=0,swing=null,cd=0,kp=0,ky=0,rec=0,reload=0,recoil=0,shot=0,shake=0,ads=false,down=false,sens=1,piece=0,thirdPerson=false;
-function blocked(x,y,z){return solids.some(s=>x+.35>s.b.min.x&&x-.35<s.b.max.x&&z+.35>s.b.min.z&&z-.35<s.b.max.z&&y+1.75>s.b.min.y&&y+.02<s.b.max.y)}
-function floorAt(x,y,z){let f=hg(x,z);for(const s of solids)if(x>s.b.min.x-.2&&x<s.b.max.x+.2&&z>s.b.min.z-.2&&z<s.b.max.z+.2&&s.b.max.y<=y+.55)f=Math.max(f,s.b.max.y);return f}
+function blocked(x,y,z){const r=.34,lo=y+.06,hi=y+1.72;return solids.some(s=>x+r>s.b.min.x&&x-r<s.b.max.x&&z+r>s.b.min.z&&z-r<s.b.max.z&&hi>s.b.min.y&&lo<s.b.max.y)}
+function floorAt(x,y,z){let f=hg(x,z);for(const s of solids)if(x>s.b.min.x-.16&&x<s.b.max.x+.16&&z>s.b.min.z-.16&&z<s.b.max.z+.16&&s.b.max.y<=y+.55)f=Math.max(f,s.b.max.y);return f}
+function freePlayerSpot(x,y,z){return !blocked(x,y,z)}
+function unstickPlayer(){const p=P.pos;let moved=false;for(let pass=0;pass<6;pass++){let hit=null;for(const s of solids){const b=s.b;if(p.x+.34<=b.min.x||p.x-.34>=b.max.x||p.z+.34<=b.min.z||p.z-.34>=b.max.z||p.y+1.72<=b.min.y||p.y+.06>=b.max.y)continue;hit=b;break}if(!hit)break;const options=[{a:'x',v:hit.min.x-.345-p.x},{a:'x',v:hit.max.x+.345-p.x},{a:'z',v:hit.min.z-.345-p.z},{a:'z',v:hit.max.z+.345-p.z}].sort((a,b)=>Math.abs(a.v)-Math.abs(b.v));let done=false;for(const o of options){const x=p.x+(o.a==='x'?o.v:0),z=p.z+(o.a==='z'?o.v:0);if(!blocked(x,p.y,z)){p[o.a]+=o.v;done=moved=true;break}}if(!done)break}if(moved){P.vy=0;const fl=floorAt(p.x,p.y,p.z);if(p.y<fl)p.y=fl;P.ground=true}return moved}
 function randomSpawn(){for(let i=0;i<200;i++){const x=R(500,-500),z=R(500,-500),y=hg(x,z);
  if(y>.8&&!blocked(x,y+.1,z)&&!Object.values(B).some(q=>Math.hypot(q.ex*1.5-x,q.ez*1.5-z)<30)){P.pos.set(x,y+.2,z);P.vy=0;return}}
- P.pos.set(0,hg(0,20),20);P.vy=0}
-function move(dt){let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0);const crouch=(keys.KeyC||keys.ControlLeft||keys.ControlRight),sp=(crouch?2:keys.ShiftLeft?7:4.2)*dt/(Math.hypot(f,r)||1),s=Math.sin(P.yaw),c=Math.cos(P.yaw),p=P.pos;
-for(const[dx,dz]of[[(-s*f+c*r)*sp,0],[0,(-c*f-s*r)*sp]]){const x=p.x+dx,z=p.z+dz;if(!blocked(x,p.y,z)){p.x=x;p.z=z}else if((P.ground||P.vy>-3)&&!blocked(x,p.y+.55,z)){p.x=x;p.z=z;p.y+=.55}}
+ P.pos.set(0,hg(0,20),20);P.vy=0;unstickPlayer()}
+function move(dt){let f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0);const crouch=(keys.KeyC||keys.ControlLeft||keys.ControlRight),speed=crouch?2:keys.ShiftLeft?7:4.2,s=Math.sin(P.yaw),c=Math.cos(P.yaw),p=P.pos;
+// Маленькие подшаги не дают игроку пролетать сквозь тонкие коллайдеры при просадках FPS.
+const mx=-s*f+c*r,mz=-c*f-s*r,dist=speed*dt/(Math.hypot(f,r)||1),steps=Math.max(1,Math.ceil(dist/.18)),sx=mx*dist/steps,sz=mz*dist/steps;
+unstickPlayer();for(let i=0;i<steps;i++){let nx=p.x+sx,nz=p.z;if(!blocked(nx,p.y,nz)){p.x=nx}else if((P.ground||P.vy>-2)&&!blocked(nx,p.y+.42,nz)){const top=floorAt(nx,p.y+.42,nz);if(top<=p.y+.42&&top>=p.y-.08){p.x=nx;p.y=Math.max(p.y,top);P.vy=0}}nz=p.z+sz;nx=p.x;if(!blocked(nx,p.y,nz)){p.z=nz}else if((P.ground||P.vy>-2)&&!blocked(nx,p.y+.42,nz)){const top=floorAt(nx,p.y+.42,nz);if(top<=p.y+.42&&top>=p.y-.08){p.z=nz;p.y=Math.max(p.y,top);P.vy=0}}}
 if(jumpQueued&&P.ground){P.vy=5.4;P.ground=false;jumpQueued=false}P.vy-=14*dt;let y=p.y+P.vy*dt;const fl=floorAt(p.x,p.y,p.z);
-if(y<=fl){if(P.vy<-11&&hurt((-P.vy-11)*8))return;y=fl;P.vy=0;P.ground=true}else if(P.vy>0&&blocked(p.x,y,p.z)){P.vy=0;y=p.y}else P.ground=y-fl<.1;p.y=y;if((f||r)&&P.ground&&(stepT-=dt)<0){stepT=keys.ShiftLeft?.28:.45;const b=biome(p.x,p.z);SND.play(b==='snow'?'step_snow':b==='desert'||b==='beach'?'step_sand':Math.random()<.4?'step_grass':'step_forest',{vol:1,pitch:R(1.08,.92)})}
-cam.position.set(p.x,y+(crouch?1.1:1.65)+(f||r?Math.sin(clock*(keys.ShiftLeft?13:8))*.00035*CFG.bob:0),p.z)}
+if(y<=fl){if(P.vy<-11&&hurt((-P.vy-11)*8))return;y=fl;P.vy=0;P.ground=true}else if(P.vy>0&&blocked(p.x,y,p.z)){P.vy=0;y=p.y}else P.ground=y-fl<.1;p.y=y;
+// Последняя страховка: если динамическое изменение мира пересекло игрока с объектом, выталкиваем наружу.
+unstickPlayer();if((f||r)&&P.ground&&(stepT-=dt)<0){stepT=keys.ShiftLeft?.28:.45;const b=biome(p.x,p.z);SND.play(b==='snow'?'step_snow':b==='desert'||b==='beach'?'step_sand':Math.random()<.4?'step_grass':'step_forest',{vol:1,pitch:R(1.08,.92)})}
+cam.position.set(p.x,p.y+(crouch?1.1:1.65)+(f||r?Math.sin(clock*(keys.ShiftLeft?13:8))*.00035*CFG.bob:0),p.z)}
 function updatePlayerView(){
  if(!thirdPerson){playerActor.visible=false;vm.visible=true;return}
  playerActor.visible=true;vm.visible=false;
@@ -735,7 +741,7 @@ function upkeep(dt){if(NET.on)return;upT+=dt;rotSay-=dt;if(upT<10)return;upT=0;
  if(hit.length&&rotSay<=0){rotSay=60;say('Постройка гниёт: положите ресурсы в шкаф')}
  if(loot&&loot.id==='cupboard')ui()}
 function upkeepInfo(e){const need={};for(const q of Object.values(B))if(Math.hypot(e.g.position.x-q.ex*1.5,e.g.position.z-q.ez*1.5)<TC_R){const[res,n]=UPK[q.tier];need[res]=(need[res]||0)+n}
- return'<p>'+(Object.entries(need).map(([res,n])=>{const have=e.items.reduce((a,i)=>a+(i[0]===res?i[1]:0),0);return ITEMS[res].name+': '+n+'/мин, '+(have?'хватит на '+Math.floor(have/n)+' мин':'<b>гниёт!</b>')}).join('<br>')||'Рядом нет построек')+'</p>'}
+ return'<p>'+(Object.entries(need).map(([res,n])=>{const have=e.items.reduce((a,i)=>a+(i[0]===res?i[1]:0),0);return ITEMS[res].name+': '+n+'/час, '+(have?'хватит на '+Math.floor(have/n)+' ч':'<b>гниёт!</b>')}).join('<br>')||'Рядом нет построек')+'</p>'}
 let home=null,raidT=0,furT=0,turT=0;
 const rb=document.createElement('div');rb.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#b23a28;color:#fff;font:bold 15px sans-serif;padding:7px 16px;z-index:20;display:none';document.body.appendChild(rb);
 function raided(){if(raidT>0){say('Рейдблок: строить и чинить нельзя');return true}return false}
@@ -812,11 +818,11 @@ function brule(B,m,who){const q=B[m.k];
   if(m.op==='boom'){if(m.door&&q.dt){q.ddmg=(q.ddmg||0)+BOOM;if(q.ddmg>=DHP[q.dt])Object.assign(q,{dt:0,ddmg:0,lock:null,code:'',auth:[],open:false});return[m.k]}
     q.dmg=(q.dmg||0)+BOOM;return q.dmg<BHP[q.tier]?[m.k]:bcollapse(B,m.k)}
   return[]}
-// Содержание: расход на одну деталь в минуту по уровням; без ресурсов деталь гниёт
+// Содержание: расход на одну деталь в ЧАС по уровням; без ресурсов деталь гниёт
 const UPK=[['wood',3],['wood',5],['stone',8],['metal',5],['hqm',1]],DECAY_SEC=600,TC_R=18;
 function bupkeep(B,stores,dt){const hit=[],gone=[];for(const k of Object.keys(B)){const q=B[k];if(!q)continue;const[res,n]=UPK[q.tier];
  const s=stores.find(s=>Math.hypot(s.x-q.ex*1.5,s.z-q.ez*1.5)<TC_R&&s.items.some(i=>i[0]===res&&i[1]>0));
- if(s){s.debt[res]=(s.debt[res]||0)+n*dt/60;let need=Math.floor(s.debt[res]);s.debt[res]-=need;for(let i=s.items.length;i--;){const it=s.items[i];if(it[0]!==res||!need)continue;const t=Math.min(need,it[1]);it[1]-=t;need-=t;if(!it[1])s.items.splice(i,1)}continue}
+ if(s){s.debt[res]=(s.debt[res]||0)+n*dt/3600;let need=Math.floor(s.debt[res]);s.debt[res]-=need;for(let i=s.items.length;i--;){const it=s.items[i];if(it[0]!==res||!need)continue;const t=Math.min(need,it[1]);it[1]-=t;need-=t;if(!it[1])s.items.splice(i,1)}continue}
  q.dmg=(q.dmg||0)+Math.ceil(BHP[q.tier]*dt/DECAY_SEC);hit.push(k);if(q.dmg>=BHP[q.tier])gone.push(...bcollapse(B,k))}
  return{hit,gone}}
 // переработчик: компонент -> [скрап, металл]
